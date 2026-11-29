@@ -20,6 +20,16 @@ msgstr ""
 "X-Generator: Poedit 3.4.2\n"
 
 #. module: l10n_do_accounting
+#. odoo-python
+#: code:addons/l10n_do_accounting/models/account_move.py:0
+msgid ""
+"%(document)s has no fiscal number. Enter the first number of the range "
+"authorized by DGII for %(type)s."
+msgstr ""
+"%(document)s no tiene número fiscal. Introduzca el primer número del rango "
+"autorizado por la DGII para %(type)s."
+
+#. module: l10n_do_accounting
 #: model_terms:ir.ui.view,arch_db:l10n_do_accounting.view_move_form
 msgid "Credit Note"
 msgstr "Nota de crédito"

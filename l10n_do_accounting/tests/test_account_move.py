@@ -1,7 +1,7 @@
 from . import common
 from odoo import fields
 from odoo.tests import tagged
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 @tagged("post_install", "-at_install")
@@ -553,6 +553,22 @@ class AccountMoveTest(common.L10nDOTestsCommon):
             invoice_type="in_invoice",
         )
         self.assertFalse(purchase_invoice_2_id.l10n_do_enable_first_sequence)
+
+    def test_003b_first_number_required_to_post(self):
+        """A posting that skips the form (code, import) cannot go out without NCF"""
+        invoice = self._create_l10n_do_invoice()
+        self.assertTrue(invoice.l10n_do_enable_first_sequence)
+        self.assertFalse(invoice.l10n_do_fiscal_number)
+        with self.assertRaises(UserError):
+            invoice.action_post()
+        self.assertEqual(invoice.state, "draft")
+
+        invoice.l10n_latam_document_number = "B0100000501"
+        invoice.action_post()
+        self.assertEqual(invoice.l10n_do_fiscal_number, "B0100000501")
+        following = self._create_l10n_do_invoice()
+        following.action_post()
+        self.assertEqual(following.l10n_do_fiscal_number, "B0100000502")
 
     def test_004_is_ecf_invoice(self):
         """

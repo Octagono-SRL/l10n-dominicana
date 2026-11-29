@@ -806,6 +806,24 @@ class AccountMove(models.Model):
 
         l10n_do_invoices._l10n_do_check_partner_tax_payer_type()
 
+        # The form requires the first number of a document type (the start of the
+        # range DGII authorized), but a posting from code, an import or an
+        # integration skips the form and used to go out with no NCF at all.
+        without_number = l10n_do_invoices.filtered(
+            lambda inv: inv.l10n_latam_document_type_id.l10n_do_ncf_type
+            and not inv.l10n_do_fiscal_number
+        )
+        if without_number:
+            doc_type = without_number[0].l10n_latam_document_type_id
+            raise UserError(
+                _(
+                    "%(document)s has no fiscal number. Enter the first number of the "
+                    "range authorized by DGII for %(type)s.",
+                    document=without_number[0].display_name,
+                    type=doc_type.display_name,
+                )
+            )
+
         return res
 
     def _l10n_do_check_partner_tax_payer_type(self):
