@@ -169,11 +169,14 @@ class AccountMoveTest(common.L10nDOTestsCommon):
             ncf_purchase_credito_fiscal_invoice.l10n_latam_available_document_type_ids,
             self.env["l10n_latam.document.type"].browse(
                 (
-                    self.do_document_type["fiscal"] + self.do_document_type["e-fiscal"]
+                    self.do_document_type["fiscal"]
+                    + self.do_document_type["e-fiscal"]
+                    + self.do_document_type["informal"]
+                    + self.do_document_type["minor"]
                 ).ids
             ),
-            "Tax Payer invoice must have only Credito Fiscal as available "
-            "document type",
+            "Tax Payer bill must have Credito Fiscal and, issued by the company "
+            "itself, Compras and Gasto Menor (paper: company is not an e-CF issuer)",
         )
 
         # Credit Note
@@ -418,11 +421,15 @@ class AccountMoveTest(common.L10nDOTestsCommon):
             ecf_purchase_credito_fiscal_invoice.l10n_latam_available_document_type_ids,
             self.env["l10n_latam.document.type"].browse(
                 (
-                    self.do_document_type["fiscal"] + self.do_document_type["e-fiscal"]
+                    self.do_document_type["fiscal"]
+                    + self.do_document_type["e-fiscal"]
+                    + self.do_document_type["e-informal"]
+                    + self.do_document_type["e-minor"]
                 ).ids
             ),
-            "Tax Payer invoice must have only Credito Fiscal as available "
-            "document type",
+            "Tax Payer bill must have Credito Fiscal and, issued by the company "
+            "itself, Compras and Gasto Menor Electronica (never the paper ones: "
+            "e-CF issuer)",
         )
 
         # Credit Note
@@ -438,7 +445,7 @@ class AccountMoveTest(common.L10nDOTestsCommon):
                     "journal_id": ecf_purchase_credito_fiscal_invoice.journal_id.id,
                     "refund_type": "percentage",
                     "percentage": "5",
-                    "l10n_latam_document_number": "B0400000001",
+                    "l10n_latam_document_number": "E340000000001",  # E31 origin -> E34 by default
                 }
             )
         )

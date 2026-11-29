@@ -9,11 +9,13 @@
              image). Target the div directly and keep the original address
              check intact alongside our own condition. -->
         <xpath expr="//div[@t-if='address']" position="attributes">
-            <attribute name="t-if">address and (doc_model != "account.move" or (doc_model == "account.move" and o.country_code != "DO"))</attribute>
+            <attribute name="t-if">address and (doc_model != "account.move" or (doc_model == "account.move" and (not o or o.country_code != "DO")))</attribute>
         </xpath>
     </template>
 
     <!-- do not show company address on document header when l10n do invoice.
+         Reports on account.move that are not the invoice layout (e.g. the
+         journal entries PDF) do not set "o": keep the address there.
          20.0 replaced the 4 separate full-layout templates this used to
          patch (external_layout_bold/standard/striped/boxed, each with its
          own <div name="company_address">) with 8 report-style templates
@@ -22,7 +24,7 @@
          so a single patch there now covers every style. -->
     <template id="company_address_list_do_inherited" inherit_id="web.company_address_list">
         <xpath expr="//ul[@name='company_address_list']" position="attributes">
-            <attribute name="t-if">doc_model != "account.move" or (doc_model == "account.move" and o.country_code != "DO")</attribute>
+            <attribute name="t-if">doc_model != "account.move" or (doc_model == "account.move" and (not o or o.country_code != "DO"))</attribute>
         </xpath>
     </template>
 

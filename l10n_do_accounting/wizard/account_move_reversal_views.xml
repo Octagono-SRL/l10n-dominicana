@@ -1,25 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
 
-    <!-- Ported for Odoo 17.0: core replaced the old refund_method radio
-         field (values 'refund'/'cancel'/'modify') with two separate
-         footer buttons (refund_moves / modify_moves), each calling the
-         same reverse_moves(is_modify=...) directly; refund_method is
-         gone from both the view and the model entirely. Reproduced live,
-         this exact gap crashed production's own post-migration DEPLOY:
-         "Element xpath refund_method cannot be located in parent view".
-         This module's own fields (refund_type/refund_action) already
-         expressed a finer-grained choice than refund_method ever did,
-         and account_move_reversal.py (this same module) now computes
-         is_modify from refund_action directly instead of bridging
-         through the removed field; see that file's own reverse_moves()
-         override. Re-anchored every xpath below to fields that still
-         exist on the simplified 17.0 form (reason/date), and
-         'refund_method' comparisons inside l10n_latam_document_type_id's
-         own conditions became 'refund_action' == 'draft_refund' (the
-         exact same case onchange_refund_action used to map to
-         refund_method == 'refund', before that bridging method existed
-         at all). -->
+    <!-- Odoo 17.0 replaced the refund_method radio with two footer buttons
+         (refund_moves / modify_moves). Full refunds follow the button that
+         was clicked; for Percentage/Amount, refund_action decides: keep the
+         credit note in draft, or post it and reconcile it with the invoice
+         (see reverse_moves in account_move_reversal.py). -->
     <record id="view_account_move_reversal_inherited" model="ir.ui.view">
         <field name="name">view.account.move.reversal.inherited</field>
         <field name="model">account.move.reversal</field>
@@ -29,6 +15,7 @@
             <field name="journal_id" position="after">
                 <field name="country_code" invisible="1"/>
                 <field name="is_ecf_invoice" invisible="1"/>
+                <field name="l10n_do_is_ecf_note" invisible="1"/>
             </field>
             <field name="l10n_latam_document_type_id" position="attributes">
                 <attribute name="invisible">(refund_action == 'draft_refund' and country_code != 'DO') or move_type == 'out_invoice'</attribute>
@@ -49,21 +36,26 @@
                        invisible="refund_type != 'percentage'" required="refund_type == 'percentage'"/>
                 <field name="amount"
                        invisible="refund_type != 'fixed_amount'" required="refund_type == 'fixed_amount'"/>
+                <!-- Always shown on Dominican fiscal notes, also a supplier E34
+                     typed by hand; required when the note is electronic -->
                 <field name="l10n_do_ecf_modification_code"
-                       invisible="(l10n_latam_manual_document_number == True or is_ecf_invoice == False)" required="l10n_latam_manual_document_number == False and is_ecf_invoice == True"/>
+                       invisible="country_code != 'DO' or not l10n_latam_use_documents"
+                       required="l10n_do_is_ecf_note or (not l10n_latam_manual_document_number and is_ecf_invoice)"/>
             </field>
             <field name="date" position="after">
-                <group invisible="refund_type == 'full_refund'">
-                    <div invisible="refund_action != 'draft_refund'" class="oe_grey" colspan="4">
+                <!-- a div, not a group: a group nested in this field group turns it
+                     into a group of columns and every field loses its label -->
+                <div invisible="refund_type == 'full_refund'" colspan="2">
+                    <div invisible="refund_action != 'draft_refund'" class="oe_grey">
                         You will be able to edit and validate this
                         credit note directly or keep it draft.
                      </div>
-                    <div invisible="refund_action != 'apply_refund'" class="oe_grey" colspan="4">
+                    <div invisible="refund_action != 'apply_refund'" class="oe_grey">
                         Use this option if you want to fully apply a credit note.
                         The credit note will be created, validated and reconciled
                         with the invoice. You will not be able to modify the credit note.
                      </div>
-                </group>
+                </div>
             </field>
         </field>
     </record>

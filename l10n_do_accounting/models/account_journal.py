@@ -51,7 +51,14 @@ class AccountJournal(models.Model):
             # Return ncf/ecf types depending on company ECF issuing status
             return ecf_types if self.company_id.l10n_do_ecf_issuer else types_list
 
-        return types_list + ecf_types
+        res = types_list + ecf_types
+        if invoice.is_purchase_document():
+            # The company issues its compras and gastos menores itself: paper or
+            # electronic by its own e-CF status, never both.
+            issuer = bool(self.company_id.l10n_do_ecf_issuer)
+            own = ("informal", "e-informal", "minor", "e-minor")
+            res = [t for t in res if t not in own or t.startswith("e-") == issuer]
+        return res
 
     @api.model
     def _get_l10n_do_ncf_types_data(self):
@@ -64,13 +71,21 @@ class AccountJournal(models.Model):
                 "governmental": ["governmental"],
                 "foreigner": ["export", "consumer"],
             },
+            # Gastos menores (B13/E43) go with any vendor: DGII ties them to the
+            # payment (made by the company's staff, NG 05-19 art. 8), not to who
+            # was paid, and companies often book them under their own name.
+            # Comprobante de compras (B11/E41) is offered for any vendor with a
+            # Dominican RNC or cedula too: the accountant decides. DGII meant it
+            # for vendors not registered as taxpayers (art. 7): issued to a
+            # registered one, the expense is not deductible, and ITBIS is always
+            # withheld in full. Foreign vendors have no Dominican id to put on it.
             "received": {
-                "taxpayer": ["fiscal"],
+                "taxpayer": ["fiscal", "informal", "minor"],
                 "non_payer": ["informal", "minor"],
-                "nonprofit": ["special", "governmental"],
-                "special": ["fiscal", "special", "governmental"],
-                "governmental": ["fiscal", "special", "governmental"],
-                "foreigner": ["import", "exterior"],
+                "nonprofit": ["special", "governmental", "informal", "minor"],
+                "special": ["fiscal", "special", "governmental", "informal", "minor"],
+                "governmental": ["fiscal", "special", "governmental", "informal", "minor"],
+                "foreigner": ["import", "exterior", "minor"],
             },
         }
 

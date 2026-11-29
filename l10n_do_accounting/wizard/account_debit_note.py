@@ -1,4 +1,4 @@
-from odoo import models, fields, api, _
+from odoo import models, fields, api, Command, _
 from odoo.exceptions import UserError, AccessError
 
 
@@ -49,7 +49,6 @@ class AccountDebitNote(models.TransientModel):
     l10n_do_account_id = fields.Many2one(
         "account.account",
         string="Account",
-        domain=[("deprecated", "=", False)],
     )
     l10n_latam_document_number = fields.Char(
         string="Document Number",
@@ -59,15 +58,45 @@ class AccountDebitNote(models.TransientModel):
             "account.move"
         ]._get_l10n_do_ecf_modification_code(),
         string="e-CF Modification Code",
+        compute="_compute_l10n_do_ecf_modification_code",
+        store=True,
+        readonly=False,
         copy=False,
     )
     is_ecf_invoice = fields.Boolean(
         string="Is Electronic Invoice",
     )
+    l10n_do_is_ecf_note = fields.Boolean(
+        compute="_compute_l10n_do_is_ecf_note",
+        help="Technical field: the note gets an electronic (e-CF) document "
+        "type, so it needs the e-CF modification code, also when the "
+        "supplier issued it and its number is typed by hand.",
+    )
     l10n_latam_use_documents = fields.Boolean("Use Documents", readonly=True)
     l10n_latam_document_type_id = fields.Many2one(
         "l10n_latam.document.type", "Document Type", ondelete="cascade"
     )
+
+    @api.depends("l10n_latam_country_code", "l10n_latam_use_documents")
+    def _compute_l10n_do_ecf_modification_code(self):
+        """Prefill 03 Amount correction on e-CF debit notes, customer or
+        supplier (the user can still change it, a code already chosen is
+        kept)."""
+        for wizard in self:
+            # always shown on Dominican fiscal notes, required when electronic
+            if not (
+                wizard.l10n_latam_country_code == "DO"
+                and wizard.l10n_latam_use_documents
+            ):
+                wizard.l10n_do_ecf_modification_code = False
+            elif not wizard.l10n_do_ecf_modification_code:
+                wizard.l10n_do_ecf_modification_code = "3"
+
+    @api.depends("l10n_latam_document_type_id")
+    def _compute_l10n_do_is_ecf_note(self):
+        for wizard in self:
+            ncf_type = wizard.l10n_latam_document_type_id.l10n_do_ncf_type or ""
+            wizard.l10n_do_is_ecf_note = ncf_type.startswith("e-")
 
     @api.model
     def default_get(self, fields):
@@ -144,7 +173,11 @@ class AccountDebitNote(models.TransientModel):
                 .search(move._get_l10n_latam_documents_domain())
                 .ids
             )
-            self.l10n_latam_document_type_id = domain_ids[0]
+            # the debit note follows the invoice it modifies: E33 for an
+            # e-CF, B03 for a paper one (the first type of the list otherwise)
+            self.l10n_latam_document_type_id = move_id._l10n_do_note_document_type(
+                self.env["l10n_latam.document.type"].browse(domain_ids)
+            ) or domain_ids[0]
             return {
                 "domain": {
                     "l10n_latam_document_type_id": [
@@ -171,12 +204,33 @@ class AccountDebitNote(models.TransientModel):
                     l10n_do_expense_type=move.l10n_do_expense_type,
                     l10n_do_income_type=move.l10n_do_income_type,
                     invoice_origin=move.name,
-                    line_ids=[],
-                    l10n_do_fiscal_number=move.name,
                 )
             )
+            if not self.copy_lines:
+                res["line_ids"] = self._l10n_do_debit_lines(move, res)
 
         return res
+
+    def _l10n_do_debit_lines(self, move, default_values):
+        """Line of a Percentage/Amount debit note, like l10n_do 14: named
+        after the reason, quantity 1, the percentage of the invoice untaxed
+        amount (or the amount typed) and the debit note tax. With "Copy
+        Lines" the invoice lines are copied instead (core behaviour)."""
+        price_unit = (
+            self.l10n_do_amount
+            if self.l10n_do_debit_type == "fixed_amount"
+            else move.amount_untaxed * (self.l10n_do_percentage or 0.0) / 100.0
+        )
+        debit_date = default_values.get("invoice_date") or self.date or move.date
+        line = {
+            "name": self.reason or _("Debit Note"),
+            "quantity": 1,
+            "price_unit": move.currency_id.round(price_unit),
+            "tax_ids": [Command.set(move._get_debit_line_tax(debit_date).ids)],
+        }
+        if self.l10n_do_account_id:
+            line["account_id"] = self.l10n_do_account_id.id
+        return [Command.create(line)]
 
     def create_debit(self):
         if self.l10n_latam_use_documents and self.l10n_latam_country_code:
