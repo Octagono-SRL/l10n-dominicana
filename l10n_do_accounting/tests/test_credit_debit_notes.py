@@ -324,11 +324,12 @@ class TestCreditDebitNotes(L10nDOTestsCommon):
                 "l10n_latam_document_type_id": self.do_document_type["credit_note"].id,
             }
         )
-        where, param = refund.with_context(
+        # Odoo 20: the domain is an SQL object, no longer a (where_string, params) pair
+        code, params, _to_flush = refund.with_context(
             is_l10n_do_seq=True
-        )._get_last_sequence_domain()
-        self.assertIn("move_type = %(move_type)s", where)
-        self.assertEqual(param["move_type"], "out_refund")
+        )._get_last_sequence_domain()._sql_tuple
+        self.assertIn("AND move_type = %s", code)
+        self.assertIn("out_refund", params)
 
     # A6: foreign currency credit note takes the invoice rate
 
@@ -464,8 +465,10 @@ class TestCreditDebitNotes(L10nDOTestsCommon):
     # of leaving it empty for the draft to ask again.
 
     def _doc(self, prefix):
+        # typed records only: Odoo 20's l10n_do has its own E31..E34 (no l10n_do_ncf_type)
         return self.env["l10n_latam.document.type"].search(
-            [("doc_code_prefix", "=", prefix), ("country_id.code", "=", "DO")],
+            [("doc_code_prefix", "=", prefix), ("country_id.code", "=", "DO"),
+             ("l10n_do_ncf_type", "!=", False)],
             limit=1,
         )
 

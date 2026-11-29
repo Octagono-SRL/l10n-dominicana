@@ -71,7 +71,8 @@ class L10nLatamDocumentType(models.Model):
         * format the document_number against a pattern and return it
         """
         self.ensure_one()
-        if self.country_id != self.env.ref("base.do"):
+        # Odoo 20's own l10n_do ships E31..E34 types without l10n_do_ncf_type: not ours to validate
+        if self.country_id != self.env.ref("base.do") or not self.l10n_do_ncf_type:
             return super()._format_document_number(document_number)
 
         if not document_number:
