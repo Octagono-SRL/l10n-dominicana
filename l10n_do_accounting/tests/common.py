@@ -115,12 +115,13 @@ class L10nDOTestsCommon(AccountTestInvoicingCommon):
 
     def _create_l10n_do_invoice(self, data=None, invoice_type="out_invoice"):
         data = data or {}
-        with Form(
-            self.env["account.move"].with_context(default_move_type=invoice_type)
-        ) as invoice_form:
+        context = {"default_move_type": invoice_type}
+        if "in_" not in invoice_type:
+            # by context: the form hides journal_id when the company has a single sale journal
+            # (show_journal), and Form refuses to write an invisible field
+            context["default_journal_id"] = data.get("journal", self.fiscal_sale_journal).id
+        with Form(self.env["account.move"].with_context(**context)) as invoice_form:
             invoice_form.partner_id = data.get("partner", self.fiscal_partner)
-            if "in_" not in invoice_type:
-                invoice_form.journal_id = data.get("journal", self.fiscal_sale_journal)
             if data.get("invoice_date"):
                 invoice_form.invoice_date = data.get("invoice_date")
             if data.get("document_type"):
