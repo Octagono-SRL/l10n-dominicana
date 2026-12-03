@@ -1,3 +1,6 @@
 id,name,model_id,group_id/id,operation,domain
 access_account_move_cancel,access_account_move_cancel,account.move.cancel,account.group_account_invoice,cru,
 access_l10n_do_account_journal_document_type,access_l10n_do_account_journal_document_type,l10n_do.account.journal.document_type,base.group_user,cru,
+access_l10n_do_ncf_range_manager,l10n_do.ncf.range manager,l10n_do.ncf.range,account.group_account_manager,crud,
+access_l10n_do_ncf_range_user,l10n_do.ncf.range user,l10n_do.ncf.range,account.group_account_invoice,r,
+rule_l10n_do_ncf_range_company,Rangos de NCF: empresas permitidas,l10n_do.ncf.range,,crud,"[('company_id', 'in', company_ids)]"
