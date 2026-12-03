@@ -5,3 +5,6 @@ from . import account_journal
 from . import account_move
 from . import monkey_patch
 from . import account_move_line
+from . import l10n_do_ncf_range
+from . import account_move_ncf_range
+from . import ncf_range_links

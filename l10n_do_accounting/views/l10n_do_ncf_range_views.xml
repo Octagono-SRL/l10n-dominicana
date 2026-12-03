@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="l10n_do_ncf_range_list" model="ir.ui.view">
+        <field name="name">l10n_do.ncf.range.list</field>
+        <field name="model">l10n_do.ncf.range</field>
+        <field name="arch" type="xml">
+            <tree expand="1" decoration-muted="not active or state in ('exhausted', 'expired')"
+                  decoration-warning="needs_review" decoration-info="active and state == 'in_use'">
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="doc_code_prefix"/>
+                <field name="date_start"/>
+                <field name="date_expiration"/>
+                <field name="number_from" optional="hide"/>
+                <field name="encf_from" optional="show"/>
+                <field name="encf_to" optional="show"/>
+                <field name="number_next"/>
+                <field name="number_to"/>
+                <field name="alert_number"/>
+                <field name="last_used" optional="hide"/>
+                <field name="remaining"/>
+                <field name="state" widget="badge" decoration-info="state == 'in_use'"
+                       decoration-success="state == 'available'" decoration-danger="state == 'expired'"/>
+                <field name="needs_review" optional="show"/>
+                <field name="active" widget="boolean_toggle"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="l10n_do_ncf_range_form" model="ir.ui.view">
+        <field name="name">l10n_do.ncf.range.form</field>
+        <field name="model">l10n_do.ncf.range</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Inactiva" bg_color="text-bg-secondary" invisible="active"/>
+                    <div class="alert alert-warning" role="alert" invisible="not needs_review">
+                        <strong>Por revisar:</strong> <field name="review_note" class="d-inline"/>
+                        <br/>Compárelo con la autorización de la DGII y desmarque «Por revisar».
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="display_name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Rango autorizado" name="range">
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                            <field name="document_type_id" options="{'no_create': True}"/>
+                            <field name="number_from"/>
+                            <field name="number_to"/>
+                            <field name="encf_from"/>
+                            <field name="encf_to"/>
+                            <field name="alert_number"/>
+                        </group>
+                        <group string="Vigencia" name="validity">
+                            <field name="date_start"/>
+                            <field name="date_expiration"/>
+                            <field name="active" widget="boolean_toggle"/>
+                            <field name="needs_review"/>
+                        </group>
+                    </group>
+                    <group string="Uso" name="usage">
+                        <field name="state"/>
+                        <field name="number_next"/>
+                        <field name="last_used"/>
+                        <field name="remaining"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="l10n_do_ncf_range_search" model="ir.ui.view">
+        <field name="name">l10n_do.ncf.range.search</field>
+        <field name="model">l10n_do.ncf.range</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="doc_code_prefix"/>
+                <field name="document_type_id"/>
+                <filter name="review" string="Por revisar" domain="[('needs_review', '=', True)]"/>
+                <separator/>
+                <filter name="active_ranges" string="Activas" domain="[('active', '=', True)]"/>
+                <filter name="inactive" string="Inactivas" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_type" string="Tipo" context="{'group_by': 'doc_code_prefix'}"/>
+                    <filter name="group_company" string="Empresa" context="{'group_by': 'company_id'}"
+                            groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="l10n_do_ncf_range_action" model="ir.actions.act_window">
+        <field name="name">Rangos de NCF</field>
+        <field name="res_model">l10n_do.ncf.range</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_group_type': 1, 'active_test': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Registre los rangos de NCF que autorizó la DGII</p>
+            <p>Uno por autorización, con su vencimiento. También se agregan desde cada tipo de comprobante
+                (Contabilidad > Configuración > Tipos de documentos). Para que Odoo los use, active «Usar rangos de
+                la DGII» en Ajustes > Facturación.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_l10n_do_ncf_ranges" name="Rangos de NCF" parent="menu_dgii_config"
+              action="l10n_do_ncf_range_action" sequence="10" groups="account.group_account_manager"/>
+
+    <!-- the ranges of each type inside the type, as a list to add and activate new authorizations -->
+    <record id="view_document_type_form_ncf_ranges" model="ir.ui.view">
+        <field name="name">l10n_latam.document.type.form.ncf.ranges</field>
+        <field name="model">l10n_latam.document.type</field>
+        <field name="inherit_id" ref="view_document_type_form"/>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <!-- the type itself stays read-only as before; editing is only for adding and activating ranges -->
+            <xpath expr="//form" position="attributes">
+                <attribute name="edit">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='code']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='name']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='doc_code_prefix']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='report_name']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='internal_type']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='country_id']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='l10n_do_ncf_type']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//field[@name='is_vat_required']" position="attributes"><attribute name="readonly">1</attribute></xpath>
+            <xpath expr="//form" position="inside">
+                <div invisible="not l10n_do_ncf_type" groups="account.group_account_manager">
+                    <separator string="Rangos de NCF"/>
+                    <field name="l10n_do_ncf_range_ids" nolabel="1"
+                           context="{'default_document_type_id': id, 'active_test': False}">
+                        <tree editable="bottom" default_order="company_id, number_from"
+                              decoration-muted="not active or state in ('exhausted', 'expired')"
+                              decoration-info="active and state == 'in_use'">
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                            <field name="date_start"/>
+                            <field name="date_expiration"/>
+                            <field name="number_from"/>
+                            <field name="number_next"/>
+                            <field name="number_to"/>
+                            <field name="alert_number"/>
+                            <field name="remaining"/>
+                            <field name="state" widget="badge" decoration-info="state == 'in_use'"
+                                   decoration-success="state == 'available'" decoration-danger="state == 'expired'"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </tree>
+                    </field>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- the journal's fiscal documents show the ranges of its types -->
+    <record id="view_account_journal_form_ncf_ranges" model="ir.ui.view">
+        <field name="name">account.journal.form.ncf.ranges</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="view_account_journal_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='bank_account']/group" position="after">
+                <group name="ncf_ranges" string="Rangos de NCF" groups="account.group_account_manager"
+                       invisible="(l10n_latam_use_documents == False or country_code != 'DO')">
+                    <field name="l10n_do_ncf_range_ids" nolabel="1" colspan="2" readonly="1">
+                        <tree decoration-muted="not active or state in ('exhausted', 'expired')"
+                              decoration-info="active and state == 'in_use'">
+                            <field name="doc_code_prefix"/>
+                            <field name="date_start"/>
+                            <field name="date_expiration"/>
+                            <field name="number_next"/>
+                            <field name="number_to"/>
+                            <field name="alert_number"/>
+                            <field name="remaining"/>
+                            <field name="state" widget="badge"/>
+                            <field name="active"/>
+                        </tree>
+                    </field>
+                    <button name="action_l10n_do_open_ncf_ranges" type="object" string="Gestionar rangos"
+                            icon="oi-arrow-right" class="btn-link" colspan="2"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="res_config_settings_view_form_ncf_ranges" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.ncf.ranges</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='invoicing_settings']" position="after">
+                <block title="Rangos de NCF" name="l10n_do_ncf_range_block" invisible="country_code != 'DO'"
+                       groups="account.group_account_manager">
+                    <setting string="Usar rangos de la DGII" company_dependent="1"
+                             help="Numera los comprobantes con los rangos autorizados por la DGII: pasa solo al siguiente rango activo, respeta sus fechas y no deja confirmar sin un rango vigente.">
+                        <field name="l10n_do_ncf_range_enabled"/>
+                        <div class="mt8">
+                            <button name="%(l10n_do_accounting.l10n_do_ncf_range_action)d" type="action"
+                                    string="Rangos de NCF" icon="oi-arrow-right" class="btn-link"/>
+                        </div>
+                    </setting>
+                    <setting string="Avisos de rangos" company_dependent="1"
+                             help="Quién recibe el aviso cuando un rango se está agotando o va a vencer (vacío: los administradores de contabilidad).">
+                        <field name="l10n_do_ncf_range_user_id" options="{'no_create': True}"/>
+                        <div class="mt8">
+                            Días antes del vencimiento: <field name="l10n_do_ncf_range_expiry_days" class="oe_inline"/>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_move_form_ncf_ranges" model="ir.ui.view">
+        <field name="name">account.move.form.ncf.ranges</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='tax_lock_date_message']/.." position="after">
+                <field name="l10n_do_ncf_range_blocked" invisible="1"/>
+                <div class="alert alert-danger mt-2" role="alert" invisible="not l10n_do_ncf_range_blocked">
+                    <field name="l10n_do_ncf_range_message" readonly="1" nolabel="1"/>
+                </div>
+                <div class="alert alert-warning mt-2" role="alert"
+                     invisible="not l10n_do_ncf_range_message or l10n_do_ncf_range_blocked">
+                    <field name="l10n_do_ncf_range_message" readonly="1" nolabel="1" class="d-inline"/>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='l10n_latam_document_type_id']" position="after">
+                <field name="l10n_do_ncf_range_id" invisible="not l10n_do_ncf_range_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
