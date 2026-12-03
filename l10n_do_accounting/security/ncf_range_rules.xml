@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_l10n_do_ncf_range_company" model="ir.rule">
+        <field name="name">Rangos de NCF: empresas permitidas</field>
+        <field name="model_id" ref="model_l10n_do_ncf_range"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

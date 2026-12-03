@@ -8,13 +8,14 @@
     "category": "Localization",
     "license": "LGPL-3",
     "website": "https://github.com/odoo-dominicana",
-    "version": "19.0.1.1.12",
+    "version": "19.0.1.2.0",
     # any module necessary for this one to work correctly
     "depends": ["l10n_latam_invoice_document", "l10n_do"],
     # always loaded
     "data": [
         "security/ir.model.access.csv",
         "security/res_groups.xml",
+        "security/ncf_range_rules.xml",
         "data/l10n_latam.document.type.csv",
         "wizard/account_move_reversal_views.xml",
         "wizard/account_move_cancel_views.xml",
@@ -29,6 +30,8 @@
         "views/report_templates.xml",
         "views/report_invoice.xml",
         "views/reset_ncf.xml",
+        "views/l10n_do_ncf_range_views.xml",
+        "data/ir_cron_ncf_range.xml",
     ],
     # only loaded in demonstration mode
     "demo": [
