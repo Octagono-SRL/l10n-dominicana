@@ -217,7 +217,7 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="view_move_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='tax_lock_date_message']/.." position="after">
+            <xpath expr="//field[@name='move_type']" position="after">
                 <field name="l10n_do_ncf_range_blocked" invisible="1"/>
                 <div class="alert alert-danger mt-2" role="alert" invisible="not l10n_do_ncf_range_blocked">
                     <field name="l10n_do_ncf_range_message" readonly="1" nolabel="1"/>
