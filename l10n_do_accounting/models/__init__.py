@@ -8,3 +8,4 @@ from . import account_move_line
 from . import l10n_do_ncf_range
 from . import account_move_ncf_range
 from . import ncf_range_links
+from . import account_chart_template
