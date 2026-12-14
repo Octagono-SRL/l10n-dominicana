@@ -79,3 +79,17 @@ class TestPurchaseItbisGrids(L10nDOTestsCommon):
             {name.lstrip("+-") for name in line.tag_ids.mapped("name")},
             {"tax.paid.service"},
         )
+
+    def test_spanish_names(self):
+        self.env["res.lang"]._activate_lang("es_DO")
+        self.env["account.chart.template"]._l10n_do_load_spanish()
+        tax = self._tax("tax_0_purch").with_context(lang="es_DO")
+        self.assertEqual(tax.name, "Exento ITBIS")
+        self.assertEqual(tax.invoice_label, "Exento ITBIS Compras")
+        account = (
+            self.env["account.chart.template"]
+            .with_company(self.company_data["company"])
+            .ref("l10n_do_21010200")
+            .with_context(lang="es_DO")
+        )
+        self.assertEqual(account.name, "Cuentas por Pagar a Proveedores Locales")
