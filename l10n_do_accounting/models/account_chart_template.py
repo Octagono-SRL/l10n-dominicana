@@ -1,6 +1,8 @@
 import logging
 
 from odoo import Command, models
+from odoo.tools import SQL
+from odoo.addons.account.models.chart_template import template
 
 _logger = logging.getLogger(__name__)
 
@@ -35,6 +37,30 @@ _DO_WRONG_GRIDS = {"", "tax.16%"}
 # invoice line, - on the refund line. 19.0 writes the bare grid.
 _SIGNED_GRIDS = True
 
+# Spanish for the l10n_do tax names that are English and have no name@es.
+_DO_TAX_NAMES_ES = {
+    "ITBIS Exempt": "Exento ITBIS",
+    "18% of 10%": "18% del 10%",
+    "18% Cost Good": "18% ITBIS Costo Bienes",
+    "18% Cost Serv.": "18% ITBIS Costo Serv.",
+    "-15% ISR Fee": "-15% ISR Honorarios",
+    "-15% ISR Rent.": "-15% ISR Alquileres",
+    "-10% ISR Fee": "-10% ISR Honorarios",
+    "-10% ISR Rent.": "-10% ISR Alquileres",
+    "-2% ISR Transfer": "-2% ISR Transferencia",
+    "-5% ISR Gov.": "-5% ISR Gub.",
+    "Restaurant": "Restaurante",
+    "Telecom": "Telecomunicaciones",
+}
+# l10n_do accounts without name@es
+_DO_ACCOUNT_NAMES_ES = {
+    "l10n_do_11010301": "Depósitos a Corto Plazo en RD$",
+    "l10n_do_11010302": "Depósitos a Corto Plazo en US$",
+    "l10n_do_21010200": "Cuentas por Pagar a Proveedores Locales",
+    "l10n_do_33010100": "Utilidades de Ejercicios Anteriores",
+    "l10n_do_61070100": "Gastos Financieros por Préstamos",
+}
+
 
 class AccountChartTemplate(models.AbstractModel):
     _inherit = "account.chart.template"
@@ -43,7 +69,67 @@ class AccountChartTemplate(models.AbstractModel):
         # runs on the parsed CSV, before Odoo turns grid names into tags
         if template_code == "do":
             self._l10n_do_fix_purchase_itbis_grids(tax_data)
+            self._l10n_do_tax_spanish(tax_data)
         return super()._deref_account_tags(template_code, tax_data)
+
+    @template("do", "account.account")
+    def _get_do_account_account_es(self):
+        return {xmlid: {"name@es": name} for xmlid, name in _DO_ACCOUNT_NAMES_ES.items()}
+
+    def _l10n_do_tax_spanish(self, tax_data):
+        """Spanish tax names, and Spanish invoice labels: l10n_do keeps the
+        Spanish label in description@es, while the invoice prints
+        invoice_label."""
+        for values in tax_data.values():
+            name_es = _DO_TAX_NAMES_ES.get(values.get("name"))
+            if name_es and not values.get("name@es"):
+                values["name@es"] = name_es
+            if values.get("invoice_label") and values.get("description@es"):
+                values.setdefault("invoice_label@es", values["description@es"])
+
+    def _l10n_do_load_spanish(self):
+        """Fill the Spanish names of existing DO companies from the chart.
+        A field is filled only while it still has the chart's English value
+        and no Spanish one, so renamed records and existing Spanish names
+        are kept."""
+        companies = self.env["res.company"].search([("chart_template", "=", "do")])
+        langs = [
+            code
+            for code, _name in self.env["res.lang"].get_installed()
+            if code.startswith("es")
+        ]
+        if not companies or not langs:
+            return
+        data = self._get_chart_template_data("do")
+        fields_by_model = {
+            "account.tax": ("name", "invoice_label"),
+            "account.account": ("name",),
+        }
+        for company in companies:
+            chart = self.sudo().with_company(company)
+            for model, fnames in fields_by_model.items():
+                for xmlid, values in data.get(model, {}).items():
+                    todo = [
+                        f for f in fnames if values.get(f) and values.get(f"{f}@es")
+                    ]
+                    if not todo:
+                        continue
+                    record = chart.ref(xmlid, raise_if_not_found=False)
+                    if not record or record._name != model:
+                        continue
+                    for fname in todo:
+                        english = record.with_context(lang="en_US")[fname]
+                        if english != values[fname]:
+                            continue
+                        missing = [
+                            lang
+                            for lang in langs
+                            if record.with_context(lang=lang)[fname] == english
+                        ]
+                        if missing:
+                            self._l10n_do_set_translation(
+                                record, fname, missing, values[f"{fname}@es"]
+                            )
 
     def _l10n_do_fix_purchase_itbis_grids(self, tax_data):
         for xmlid, grid in _DO_PURCHASE_ITBIS_GRIDS.items():
@@ -66,6 +152,26 @@ class AccountChartTemplate(models.AbstractModel):
                 elif tags:
                     values["tag_ids"] = [Command.clear()]
 
+    def _l10n_do_set_translation(self, record, fname, langs, value):
+        # Adds only these languages to the stored translations. A write in
+        # Spanish would also replace the English original on a database
+        # where English is not active.
+        record.flush_recordset([fname])
+        for lang in langs:
+            self.env.cr.execute(
+                SQL(
+                    "UPDATE %s SET %s = COALESCE(%s, '{}'::jsonb)"
+                    " || jsonb_build_object(%s, %s::text) WHERE id = %s",
+                    SQL.identifier(record._table),
+                    SQL.identifier(fname),
+                    SQL.identifier(fname),
+                    lang,
+                    value,
+                    record.id,
+                )
+            )
+        record.invalidate_recordset([fname])
+
     def _l10n_do_fix_company_purchase_itbis_grids(self, companies=None):
         """Same fix on taxes already created, for a chart that was loaded
         before this module was installed. Only lines still carrying the
@@ -75,7 +181,7 @@ class AccountChartTemplate(models.AbstractModel):
         country = self.env.ref("base.do")
         Tag = self.env["account.account.tag"].with_context(active_test=False, lang="en_US")
         for company in companies:
-            chart = self.with_company(company)
+            chart = self.sudo().with_company(company)
             for xmlid, grid in _DO_PURCHASE_ITBIS_GRIDS.items():
                 tax = chart.ref(xmlid, raise_if_not_found=False)
                 if not tax:
