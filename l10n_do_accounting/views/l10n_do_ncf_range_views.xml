@@ -227,9 +227,6 @@
                     <field name="l10n_do_ncf_range_message" readonly="1" nolabel="1" class="d-inline"/>
                 </div>
             </xpath>
-            <xpath expr="//field[@name='l10n_latam_document_type_id']" position="after">
-                <field name="l10n_do_ncf_range_id" invisible="not l10n_do_ncf_range_id"/>
-            </xpath>
         </field>
     </record>
 </odoo>
